@@ -1332,7 +1332,7 @@
     var am = activeMask(), m = R.items[R.sel], x = '';
     x += '<div class="rrow etop">' +
       (R.etool === 'line' ? '<button class="pill soft icon-only" data-ract="addLine" aria-label="Add line">+ ' + IC.line + '</button>' : '<button class="pill soft icon-only" data-ract="addBox" aria-label="Add box">+ ' + IC.box + '</button>') +
-      (m && m.k === 'div' ? '<button class="icb" data-ract="straight" aria-label="Straighten line" title="Straighten">' + IC.line.replace('M3 9h10v6h8', 'M3 12h18') + '</button>' : '') +
+      (m && m.k === 'div' && !brOn() ? '<button class="icb" data-ract="straight" aria-label="Straighten line" title="Straighten">' + IC.line.replace('M3 9h10v6h8', 'M3 12h18') + '</button>' : '') +
       (guidesOn() ? '<button class="pill soft mag' + (magOn() ? ' on' : '') + '" data-ract="mag" role="switch" aria-checked="' + magOn() + '" aria-label="' + (magOn() ? 'Snap on' : 'Snap off') + '">' + (magOn() ? IC.mag : IC.magOff) + '</button>' : '') +
       '<button class="icb danger" data-ract="del" data-k="' + (R.etool === 'line' ? 'div' : 'box') + '" aria-label="Delete selected (hold to delete all)">' + IC.trash + '</button>' +
       '<button class="icb" data-ract="cancelEdit" aria-label="Cancel changes">' + IC.x + '</button>' +
@@ -1609,7 +1609,7 @@
     addLine: function () {
       if (!startEdit(-1)) return; R.etool = 'line';
       if (brOn()) { // v155: + adds a start/end pair: start at the beginning of a text line, end two lines down
-        var g = gridYs(R.p), ds0 = dividers(), lb = ds0.length ? bkOf(ds0[ds0.length - 1].m).b : g.ys[1], r0 = 0;
+        var g = gridYs(R.p), ds0 = dividers(), lb = ds0.length ? bkOf(ds0[ds0.length - 1].m).b : g.ys[0], r0 = 0;
         for (var q = 0; q < 15; q++) if (g.ys[q] <= lb + 1) r0 = q; if (r0 > 12) r0 = 2;
         var r2 = Math.min(14, r0 + 2);
         R.items.push({ k: 'div', x: 960, y1: g.ys[r0 + 1], y2: g.ys[r0] }, { k: 'div', x: 60, y1: g.ys[r2 + 1], y2: g.ys[r2] });
