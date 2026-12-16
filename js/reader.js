@@ -652,14 +652,22 @@
 
   var HD_R = 13, HD_GRAB = 60, GRIP_W = 24, GRIP_H = 40; // handle radius and grab radius, in screen px
   function pxU() { var ov = $('#ov'), w = ov ? ov.getBoundingClientRect().width : 0; return w ? 1000 / w : 2.5; } // page units per screen px
+  function visX() { // the on-screen part of the page, left/right in page units (0–1000)
+    var ov = $('#ov'), sc = $('#rscroll'); if (!ov || !sc) return [0, 1000];
+    var o = ov.getBoundingClientRect(), v = sc.getBoundingClientRect(), u = o.width ? 1000 / o.width : 1;
+    var l = clamp((Math.max(v.left, 0) - o.left) * u, 0, 1000), r = clamp((Math.min(v.right, innerWidth) - o.left) * u, 0, 1000);
+    return r - l > 50 ? [l, r] : [0, 1000];
+  }
   function handlesOf(m) {
     if (!m) return [];
     if (m.k === 'box') { // height locked (default): handles sit mid-edge and only change the width
       var lk = hLock(), hy = m.y + m.h / 2;
       return [{ h: 'tl', x: m.x, y: lk ? hy : m.y }, { h: 'br', x: m.x + m.w, y: lk ? hy : m.y + m.h }];
     }
-    var gx = 1000 - (GRIP_W / 2 + 4) * pxU(); // grip hugs the right edge of the page, on the right-hand part of the line
-    return [{ h: 'r', x: (1000 + m.x) / 2, y: m.y1 }, { h: 'l', x: m.x / 2, y: m.y2 }, { h: 's', x: m.x, y: (m.y1 + m.y2) / 2 }, { h: 'g', x: gx, y: m.y1 }];
+    // v154 bug fix: zoomed in, the page is wider than the screen, so x = 1000 (the page edge) was off-screen and the
+    // ⇕ grip couldn't be reached. Grip and end dots now sit within the part of the page that's on screen.
+    var vx = visX(), gx = vx[1] - (GRIP_W / 2 + 4) * pxU();
+    return [{ h: 'r', x: (Math.max(vx[0], m.x) + vx[1]) / 2, y: m.y1 }, { h: 'l', x: (vx[0] + Math.min(vx[1], m.x)) / 2, y: m.y2 }, { h: 's', x: m.x, y: (m.y1 + m.y2) / 2 }, { h: 'g', x: gx, y: m.y1 }];
   }
   function nearHandle(m, pt) {
     var best = null, u = pxU(), bd = HD_GRAB * u;
@@ -697,6 +705,7 @@
   /* ---------- page gestures (read mode) ---------- */
   function bindGestures() {
     var sc = $('#rscroll'), g = null, pz = null;
+    var sxl = 0; sc.addEventListener('scroll', function () { if (sc.scrollLeft !== sxl) { sxl = sc.scrollLeft; if (R.edit) draw(); } }, { passive: true }); // v154: grip follows a sideways scroll
     sc.addEventListener('wheel', wheelZoom, { passive: false });
     /* Two-finger pinch, phone on its side (mobile view) only: scales the page live, then sets the same zoom as the
        − / + chip (40–100%, 100% = full width) when the fingers lift. */
