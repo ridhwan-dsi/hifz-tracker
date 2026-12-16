@@ -479,6 +479,36 @@
       .sort(function (a, b) { return (a.m.y1 + a.m.y2) - (b.m.y1 + b.m.y2); });
   }
   function divPts(m) { return '1000,' + r1(m.y1) + ' ' + r1(m.x) + ',' + r1(m.y1) + ' ' + r1(m.x) + ',' + r1(m.y2) + ' 0,' + r1(m.y2); }
+  /* v155 Brackets style (Line row switch, S.d.ui.lstyle = 'br'): another way to EDIT the same section lines — brackets
+     show only while editing lines; outside line editing the page shows the lines exactly as before, no trace of brackets.
+     A bracket is a line whose step sits at the bracket — on text line r at x: y2 = top of r, y1 = bottom of r — so
+     sections, tally, groups and the Section oval are unchanged and both styles show the same page. Lines in reading
+     order alternate start / end brackets. Needs the 15-line grid (from p. 3); elsewhere lines show as lines. */
+  function brOn() { return S.d.ui.lstyle === 'br' && R.p >= 3 && !R.rec; }
+  function bkOf(m) { // bracket geometry: x, top, bottom of the text line it marks
+    var g = gridYs(R.p), pt = g.pitch;
+    if (Math.abs(m.y1 - m.y2) > pt * 0.4) return { x: m.x, t: Math.min(m.y1, m.y2), b: Math.max(m.y1, m.y2) };
+    if (m.y1 + pt <= g.ys[15] + 2) return { x: 985, t: m.y1, b: m.y1 + pt }; // straight line: start of the next text line
+    return { x: 15, t: m.y1 - pt, b: m.y1 }; // straight line under the last text line: end of that line
+  }
+  function bkPath(b, open, t) { // open (start): ticks point left, into the text that follows (right to left); end: ticks point right
+    var d = open ? -t : t;
+    return 'M' + r1(b.x + d) + ' ' + r1(b.t) + 'H' + r1(b.x) + 'V' + r1(b.b) + 'H' + r1(b.x + d);
+  }
+  function secPoly(divs, k) { // section k (0 = above the first line) as a polygon
+    var a = divs[k - 1], b = divs[k], H = r1(R.Hu);
+    var top = a ? divPts(a.m) : '1000,0 0,0', bot = b ? divPts(b.m).split(' ').reverse().join(' ') : '0,' + H + ' 1000,' + H;
+    return top + ' ' + bot;
+  }
+  function hitBk(pt) { // which bracket a touch is on: its knob (below it) or its bar
+    var u = pxU(), best = null, bd = 1e9;
+    dividers().forEach(function (x) {
+      var b = bkOf(x.m), ky = b.b + 14 * u, dk = Math.hypot(pt.x - b.x, pt.y - ky), dbar = pt.y >= b.t - 10 * u && pt.y <= b.b + 10 * u ? Math.abs(pt.x - b.x) : 1e9;
+      var d = Math.min(dk <= 26 * u ? dk : 1e9, dbar <= 20 * u ? dbar : 1e9);
+      if (d < bd) { bd = d; best = { i: x.i, b: b }; }
+    });
+    return best;
+  }
   function draw() {
     var ov = $('#ov'); if (!ov) return;
     var am = activeMask(), cov = (S.d.settings.hideCol || '#f3e9d4'), divs = dividers(), H = R.Hu, s = '', tint = tallyTint();
@@ -494,11 +524,18 @@
       if (above) s += '<polygon points="0,0 1000,0 ' + divPts(above.m) + '" fill="' + cov + '"/>';
       if (below) s += '<polygon points="' + divPts(below.m) + ' 0,' + r1(H) + ' 1000,' + r1(H) + '" fill="' + cov + '"/>';
     }
-    if (R.edit && !lockL) divs.forEach(function (x) {
+    var br = brOn(), u0 = pxU();
+    if (br && R.edit && !lockL) { // v155: outside the brackets greyed while editing; brackets with a knob to drag
+      for (var k = 0; k <= divs.length; k += 2) s += '<polygon class="bkout" points="' + secPoly(divs, k) + '"/>';
+      divs.forEach(function (x, j) { var b = bkOf(x.m), on = R.sel === x.i;
+        s += '<path class="bk' + (on ? ' sel' : '') + '" d="' + bkPath(b, j % 2 === 0, 9 * u0) + '"/><circle class="bkn' + (on ? ' sel' : '') + '" cx="' + r1(b.x) + '" cy="' + r1(b.b + 14 * u0) + '" r="' + r1(8 * u0) + '"/>'; });
+    }
+    else if (R.edit && !lockL) divs.forEach(function (x) {
       s += '<polyline class="div' + (R.sel === x.i ? ' sel' : '') + '" points="' + divPts(x.m) + '" style="pointer-events:none"/><polyline class="hit" data-i="' + x.i + '" points="' + divPts(x.m) + '"/>';
     });
     else if ((!sec || lockL) && !(am.hl && !R.edit)) divs.forEach(function (x) { s += '<polyline class="div view" points="' + divPts(x.m) + '"/>'; });
     var m = R.items[R.sel];
+    if (br && m && m.k === 'div') m = null; // v155: brackets have their own knob — no line handles, grip or guides
     if (R.edit && m && kindOK(m)) { // v147: dotted vertical guides + the invisible line(s) the drag has snapped to
       var dg = R.drag && R.drag.i === R.sel ? R.drag : null;
       guideSegs(m).forEach(function (g) { s += '<line class="vg' + (g.y1 === g.y2 ? ' hz' : '') + (dg && dg.wo && dg.h === g.h ? ' on' : '') + '" x1="' + r1(g.x1) + '" y1="' + r1(g.y1) + '" x2="' + r1(g.x2) + '" y2="' + r1(g.y2) + '"/>'; });
@@ -576,6 +613,12 @@
         R.drag = { k: 'crop', ed: ed, move: !Object.keys(ed).length, pt: pt, orig: JSON.parse(JSON.stringify(d)) };
         return;
       }
+      if (R.etool === 'line' && brOn()) { // v155: Brackets style — grab a bracket (knob or bar); elsewhere just deselects
+        var hb2 = hitBk(pt);
+        if (hb2) { var b0 = hb2.b; R.sel = hb2.i; R.drag = { k: 'bk', i: hb2.i, ox: pt.x - b0.x, oy: pt.y - (b0.t + b0.b) / 2, orig: JSON.parse(JSON.stringify(R.items[hb2.i])) }; draw(); renderPanel(); return; }
+        if (R.sel >= 0) { R.sel = -1; draw(); renderPanel(); }
+        return;
+      }
       // A touch anywhere near a handle of the selected shape grabs that handle (nearest wins), before the line or box itself.
       var nh = R.sel >= 0 && kindOK(R.items[R.sel]) ? nearHandle(R.items[R.sel], pt) : null;
       if (nh) { R.drag = { k: 'h', h: nh, i: R.sel, pt: pt, orig: JSON.parse(JSON.stringify(R.items[R.sel])) }; draw(); return; }
@@ -604,6 +647,13 @@
           if (d.ed.t) n.t = clamp(o.t + dy, 0, 1 - o.b - MIN); if (d.ed.b) n.b = clamp(o.b - dy, 0, 1 - o.t - MIN);
         }
         drawCrop(); return;
+      }
+      if (d.k === 'bk') { // a bracket slides along its text line and jumps line to line
+        m = R.items[d.i]; var g = gridYs(R.p), cy = pt.y - d.oy;
+        m.x = clamp(pt.x - d.ox, 15, 985);
+        if (magOn()) { var ri = 0; for (var q = 0; q < 15; q++) if (cy >= g.ys[q]) ri = q; m.y2 = g.ys[ri]; m.y1 = g.ys[ri + 1]; }
+        else { m.y2 = clamp(cy - g.pitch / 2, 0, R.Hu); m.y1 = clamp(cy + g.pitch / 2, 0, R.Hu); }
+        draw(); return;
       }
       if (d.k === 'new') { R.tmp = { x: Math.min(d.x0, pt.x), y: Math.min(d.y0, pt.y), w: Math.abs(pt.x - d.x0), h: Math.abs(pt.y - d.y0) }; draw(); return; }
       if (d.k === 'move') {
@@ -817,6 +867,7 @@
     fitp: I('<rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M9 8h6M9 12h6M9 16h4"/>'), fitw: I('<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>'),
     left: I('<path d="M15 18l-6-6 6-6"/>'), right: I('<path d="M9 18l6-6-6-6"/>'), check: I('<path d="M20 6L9 17l-5-5"/>'),
     pen: I('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), up: I('<path d="M18 15l-6-6-6 6"/>'), down: I('<path d="M6 9l6 6 6-6"/>'), trash: I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'), x: I('<path d="M6 6l12 12M18 6L6 18"/>'), back: I('<path d="M19 12H5M12 19l-7-7 7-7"/>'), tally: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/>'),
+    brk: I('<path d="M9 4H5v16h4M15 4h4v16h-4"/>'),
     mag: I('<path d="M6 3v8a6 6 0 0 0 12 0V3M6 7h4M14 7h4"/>'), magOff: I('<path d="M6 3v8a6 6 0 0 0 12 0V3M6 7h4M14 7h4M3 3l18 18"/>'),
     phone: I('<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
     bmk: I('<path d="M6.5 3h11v18l-5.5-4.2L6.5 21z"/>'), bmgo: I('<path d="M5 3h9v18l-4.5-3.4L5 21z"/><path d="M15 12h6M18.5 9l2.5 3-2.5 3"/>'),
@@ -1227,7 +1278,8 @@
     // v109: one line — Add / Edit / Delete-all (hold) icons centred, Show switch on the right.
     var am = activeMask(), isB = kind === 'box', k = isB ? 'box' : 'div', n = R.items.filter(function (q) { return q.k === k; }).length;
     var shown = !(am && (isB ? am.hb : am.hl)), nm = isB ? 'box' : 'line', nms = isB ? 'boxes' : 'lines';
-    return '<div class="rsub ksub"><div class="trow3"><span class="t3l"></span><span class="t3m">' +
+    var stl = isB ? '' : '<span class="lsty" role="radiogroup" aria-label="Line style"><button class="' + (S.d.ui.lstyle === 'br' ? '' : 'on') + '" data-ract="lstyle" data-v="line" aria-label="Lines" title="Lines">' + IC.line + '</button><button class="' + (S.d.ui.lstyle === 'br' ? 'on' : '') + '" data-ract="lstyle" data-v="br" aria-label="Brackets" title="Brackets">' + IC.brk + '</button></span>';
+    return '<div class="rsub ksub"><div class="trow3"><span class="t3l">' + stl + '</span><span class="t3m">' +
       '<button class="icb pri" data-ract="' + (isB ? 'addBox' : 'addLine') + '" aria-label="Add ' + nm + '">' + IC.plus + '</button>' +
       '<button class="icb" data-ract="' + (isB ? 'edBoxes' : 'edLines') + '" aria-label="Edit ' + nms + '"' + (n ? '' : ' disabled') + '>' + IC.pen + '</button>' +
       '<button class="icb danger" data-ract="delAll" data-k="' + k + '" aria-label="Hold to delete all ' + nms + '"' + (n ? '' : ' disabled') + '>' + IC.trash + '</button></span>' +
@@ -1543,6 +1595,7 @@
       saveMasks(function (ms) { ms.forEach(function (m) { if (m.id === am.id) { m.items = []; m.sec = m.sec2 = 0; m.grp = []; } }); });
       loadItems(); R.edit = false; R.sel = -1; R.sub = null; draw(); renderPanel(); layout();
     },
+    lstyle: function (b) { S.d.ui.lstyle = b.dataset.v === 'br' ? 'br' : 'line'; S.saveUi(); if (b.dataset.v === 'br' && R.p < 3) App.toast && App.toast('Brackets work from page 3; lines are used here'); draw(); renderPanel(); },
     tsrc: function (b) { S.d.ui.tsrc = b.dataset.v; S.saveUi(); renderPanel(); },
     rper: function (b) { R.rper = b.dataset.v; renderPanel(); },
     mag: function () { R.mag = !magOn(); draw(); renderPanel(); App.toast(magOn() ? 'Snap on' : 'Snap off', null, null, 1400); },
@@ -1555,6 +1608,13 @@
     },
     addLine: function () {
       if (!startEdit(-1)) return; R.etool = 'line';
+      if (brOn()) { // v155: + adds a start/end pair: start at the beginning of a text line, end two lines down
+        var g = gridYs(R.p), ds0 = dividers(), lb = ds0.length ? bkOf(ds0[ds0.length - 1].m).b : g.ys[1], r0 = 0;
+        for (var q = 0; q < 15; q++) if (g.ys[q] <= lb + 1) r0 = q; if (r0 > 12) r0 = 2;
+        var r2 = Math.min(14, r0 + 2);
+        R.items.push({ k: 'div', x: 960, y1: g.ys[r0 + 1], y2: g.ys[r0] }, { k: 'div', x: 60, y1: g.ys[r2 + 1], y2: g.ys[r2] });
+        R.sel = R.items.length - 2; commitItems(); draw(); renderPanel(); return;
+      }
       var ds = dividers(), last = ds.length ? ds[ds.length - 1].m : null, y = last ? Math.max(last.y1, last.y2) + 140 : R.Hu * 0.35;
       if (y > R.Hu - 40) y = R.Hu / 2;
       y = snapY(y, true);

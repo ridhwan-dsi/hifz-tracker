@@ -760,3 +760,13 @@ body.web #app { max-width: 1100px; padding-left: 24px; padding-right: 24px; }
 .spage .srt.one tr:first-child td { color: inherit; font-size: inherit; font-weight: 700; }
 .seg.tsrc { margin: 6px 0 10px; display: inline-flex; } .spage .seg.tsrc { margin: 0 0 8px; }
 .sswitch .sjz { flex: none; align-self: center; font-size: 13px; font-weight: 700; color: var(--muted); padding-right: 4px; }
+/* v155 Brackets style for section lines */
+#ov .bkout { fill: #fff; fill-opacity: .55; pointer-events: none; }
+#ov .bk { fill: none; stroke: #0f6e56; stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+#ov .bk.sel { stroke: #1d6fe0; }
+#ov .bkn { fill: #1d9e75; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
+#ov .bkn.sel { fill: #1d6fe0; }
+.lsty { display: inline-flex; border-radius: 99px; border: 1px solid var(--line); overflow: hidden; }
+.lsty button { border: 0; background: transparent; color: var(--muted); padding: 6px 10px; display: flex; align-items: center; }
+.lsty button svg { width: 18px; height: 18px; }
+.lsty button.on { background: var(--muted); color: var(--card); }
