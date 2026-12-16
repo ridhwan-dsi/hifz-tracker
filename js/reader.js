@@ -527,6 +527,10 @@
       var vx = G.xl, vy = G.g.ys[15] + 14 * u, dv = Math.hypot(pt.x - vx, pt.y - vy);
       if (dv <= 30 * u && dv < bd) best = { i: -1, kx: vx, ky: (G.g.ys[14] + G.g.ys[15]) / 2 };
     }
+    if (sel === 1) { // v159: and section 1's opening bracket (i: -2)
+      var wx = G.xr, wy = G.g.ys[1] + 14 * u, dw = Math.hypot(pt.x - wx, pt.y - wy);
+      if (dw <= 30 * u && dw < bd) best = { i: -2, kx: wx, ky: (G.g.ys[0] + G.g.ys[1]) / 2 };
+    }
     return best;
   }
   function bkSvg(divs, u) {
@@ -540,6 +544,7 @@
     if (sel === 1) s += '<path class="bk on" style="--c:' + bkCol(1) + '" d="' + bkPath({ x: G.xr, r: 0 }, true, G, u) + '"/>';
     if (sel === n) s += '<path class="bk on" style="--c:' + bkCol(n) + '" d="' + bkPath({ x: G.xl, r: 14 }, false, G, u) + '"/>';
     if (sel === n) s += '<circle class="bkn" style="--c:' + bkCol(n) + '" cx="' + r1(G.xl) + '" cy="' + r1(G.g.ys[15] + 14 * u) + '" r="' + r1(8 * u) + '"/>';
+    if (sel === 1) s += '<circle class="bkn" style="--c:' + bkCol(1) + '" cx="' + r1(G.xr) + '" cy="' + r1(G.g.ys[1] + 14 * u) + '" r="' + r1(8 * u) + '"/>';
     divs.forEach(function (x, j) {
       var E = bkEnds(bkDiv(x.m, G), G), up = j + 1, dn = j + 2;
       if (E.e && up === sel) s += '<path class="bk on" style="--c:' + bkCol(up) + '" d="' + bkPath(E.e, false, G, u) + '"/>';
@@ -651,6 +656,9 @@
       }
       if (R.etool === 'line' && brOn()) { // v155: Brackets style — grab a bracket (knob or bar); elsewhere just deselects
         var hb2 = hitBk(pt);
+        if (hb2 && hb2.i === -2) { // v159: moving section 1's opening bracket makes a new line there; the page above becomes a new section 1
+          var gw = bkG().g; R.items.push({ k: 'div', x: bkG().xr, y1: gw.ys[1], y2: gw.ys[0] }); hb2.i = R.items.length - 1; hb2.nw = 2; R.bsec = 2;
+        }
         if (hb2 && hb2.i < 0) { // v158: moving the last closing bracket makes a new line there; the rest of the page becomes a new section
           var gv = bkG().g; R.items.push({ k: 'div', x: bkG().xl, y1: gv.ys[15], y2: gv.ys[14] }); hb2.i = R.items.length - 1; hb2.nw = 1;
         }
@@ -724,6 +732,11 @@
         draw(); return;
       }
       if (d.k === 'crop') return;
+      if (d.k === 'bk' && d.nw === 2) { // v159: dropped back at the page start → no new section
+        var mt = R.items[d.i], Gt = bkG(), st = mt && bkEnds(bkDiv(mt, Gt), Gt).s;
+        if (!st || (st.r === 0 && st.x >= Gt.xr - 2)) { R.items.splice(d.i, 1); R.bsec = 1; R.sel = -1; draw(); renderPanel(); return; }
+        R.sel = -1; commitItems(); draw(); renderPanel(); App.toast('New section added for the start of the page'); return;
+      }
       if (d.k === 'bk' && d.nw) { // v158: dropped back at the page end → no new section
         var mb = R.items[d.i], Gb = bkG(), eb = mb && bkEnds(bkDiv(mb, Gb), Gb).e;
         if (!eb || (eb.r === 14 && eb.x <= Gb.xl + 2)) { R.items.splice(d.i, 1); R.sel = -1; draw(); renderPanel(); return; }
