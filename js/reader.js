@@ -530,7 +530,8 @@
     for (var k = 0; k < n; k++) if (k !== sel - 1) s += '<polygon class="bkout" points="' + secPoly(divs, k) + '"/>';
     var lab = function (b, sc) { if (!b) return ''; var on = sc === sel, edge = b.x >= G.xr - 2, cx = edge ? b.x + 12 * u : b.x - 5 * u - 9 * u, cy = G.g.ys[b.r] + (edge ? 4 : 2) * u; // at a line start the number sits on the frame, clear of the text
       return '<circle class="bkl' + (on ? ' on' : '') + '" cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="' + r1(9 * u) + '" style="--c:' + bkCol(sc) + '"/><text class="bkt' + (on ? ' on' : '') + '" x="' + r1(cx) + '" y="' + r1(cy + 4 * u) + '" font-size="' + r1(12 * u) + '" style="--c:' + bkCol(sc) + '">' + sc + '</text>'; };
-    s += lab({ x: G.xr, r: 0 }, 1);
+    s += lab({ x: G.xr, r: 0 }, 1) + '<path class="bk fix' + (sel === 1 ? ' on' : '') + '" style="--c:' + bkCol(1) + '" d="' + bkPath({ x: G.xr, r: 0 }, true, G, u) + '"/>'; // v157: fixed opening bracket of section 1
+    s += '<path class="bk fix' + (sel === n ? ' on' : '') + '" style="--c:' + bkCol(n) + '" d="' + bkPath({ x: G.xl, r: 14 }, false, G, u) + '"/>'; // and fixed closing bracket of the last one
     divs.forEach(function (x, j) {
       var E = bkEnds(bkDiv(x.m, G), G), up = j + 1, dn = j + 2;
       if (E.e) s += '<path class="bk' + (up === sel ? ' on' : '') + '" style="--c:' + bkCol(up) + '" d="' + bkPath(E.e, false, G, u) + '"/>';
@@ -642,7 +643,7 @@
       if (R.etool === 'line' && brOn()) { // v155: Brackets style — grab a bracket (knob or bar); elsewhere just deselects
         var hb2 = hitBk(pt);
         if (hb2) { R.sel = hb2.i; R.drag = { k: 'bk', i: hb2.i, ox: pt.x - hb2.kx, oy: pt.y - hb2.ky, orig: JSON.parse(JSON.stringify(R.items[hb2.i])) }; draw(); return; }
-        var ns = secAt(pt, dividers()); if (ns !== R.bsec || R.sel >= 0) { R.bsec = ns; R.sel = -1; draw(); renderPanel(); } // touching text picks its section
+        if (R.sel >= 0) { R.sel = -1; draw(); } // v157: touching the page never changes the section — only the number chips do
         return;
       }
       // A touch anywhere near a handle of the selected shape grabs that handle (nearest wins), before the line or box itself.
@@ -1367,7 +1368,7 @@
   function editPanel() {
     var am = activeMask(), m = R.items[R.sel], x = '';
     x += '<div class="rrow etop">' +
-      (R.etool === 'line' ? '<button class="pill soft icon-only" data-ract="addLine" aria-label="Add line">+ ' + IC.line + '</button>' : '<button class="pill soft icon-only" data-ract="addBox" aria-label="Add box">+ ' + IC.box + '</button>') +
+      (R.etool === 'line' && brOn() ? '' : R.etool === 'line' ? '<button class="pill soft icon-only" data-ract="addLine" aria-label="Add line">+ ' + IC.line + '</button>' : '<button class="pill soft icon-only" data-ract="addBox" aria-label="Add box">+ ' + IC.box + '</button>') +
       (m && m.k === 'div' && !brOn() ? '<button class="icb" data-ract="straight" aria-label="Straighten line" title="Straighten">' + IC.line.replace('M3 9h10v6h8', 'M3 12h18') + '</button>' : '') +
       (guidesOn() ? '<button class="pill soft mag' + (magOn() ? ' on' : '') + '" data-ract="mag" role="switch" aria-checked="' + magOn() + '" aria-label="' + (magOn() ? 'Snap on' : 'Snap off') + '">' + (magOn() ? IC.mag : IC.magOff) + '</button>' : '') +
       '<button class="icb danger" data-ract="del" data-k="' + (R.etool === 'line' ? 'div' : 'box') + '" aria-label="Delete selected (hold to delete all)">' + IC.trash + '</button>' +
@@ -1377,7 +1378,7 @@
     if (R.etool !== 'line') x += boxStyle(m && m.k === 'box' ? m : R.style, false);
     else if (brOn()) { var nb = nDiv(R.items) + 1, sb = bSel(nb - 1), c = ''; // v156: pick the section to edit
       for (var q = 1; q <= nb; q++) c += '<button class="bsc' + (q === sb ? ' on' : '') + '" style="--c:' + bkCol(q) + '" data-ract="bsec" data-s="' + q + '">' + q + '</button>';
-      x += '<div class="rrow bsecs">' + c + '</div>'; }
+      x += '<div class="rrow bsecs">' + c + '<button class="bsc add" data-ract="addLine" aria-label="Add a section">' + IC.plus + '</button></div>'; }
     // v112: no instruction line under Box/Line editing; Straighten sits in the top row while a line is selected.
     return x;
   }
