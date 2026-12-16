@@ -232,7 +232,7 @@
     open: function (p, n, range, tag, rec) {
       R.rec = !!rec; R.rtag = S.d.ui.rtag || 'def'; if (R.rec) { range = null; tag = null; R.sub = R.sub === 'timer' ? 'timer' : null; R.edOpen = false; }
       R.style = boxDef(); R.palOpen = false; R.wasDesk = desk();
-      if (!Reader.isOpen()) { R.wasPL = phoneLand(); R.pz = false; if (R.wasPL) { R.panel = false; R.dszL = 'rib'; } } R.stat = false; R.pstat = false; R.tag = tag || null; // custom tag: counts shown for the tag, not the month
+      if (!Reader.isOpen()) { R.wasPL = phoneLand(); R.pz = false; if (R.wasPL) { R.panel = false; R.dszL = 'rib'; } } R.stat = false; R.pstat = false; R.rsOpen = false; R.tag = tag || null; // custom tag: counts shown for the tag, not the month
       p = clamp(p | 0, 1, 604); R.n = n || 0;
       R.range = range && range.length ? range.slice().sort(function (a, b) { return S.kp(a) - S.kp(b) || S.kn(a) - S.kn(b); }) : null;
       if (!Reader.isOpen()) history.pushState({ reader: 1 }, '', '#p' + p);
@@ -485,29 +485,59 @@
      sections, tally, groups and the Section oval are unchanged and both styles show the same page. Lines in reading
      order alternate start / end brackets. Needs the 15-line grid (from p. 3); elsewhere lines show as lines. */
   function brOn() { return S.d.ui.lstyle === 'br' && R.p >= 3 && !R.rec; }
-  function bkOf(m) { // bracket geometry: x, top, bottom of the text line it marks
-    var g = gridYs(R.p), pt = g.pitch;
-    if (Math.abs(m.y1 - m.y2) > pt * 0.4) return { x: m.x, t: Math.min(m.y1, m.y2), b: Math.max(m.y1, m.y2) };
-    if (m.y1 + pt <= g.ys[15] + 2) return { x: 985, t: m.y1, b: m.y1 + pt }; // straight line: start of the next text line
-    return { x: 15, t: m.y1 - pt, b: m.y1 }; // straight line under the last text line: end of that line
+  /* v156 brackets redesign: every line shows as "] [" — the closing bracket of the section above and the opening bracket
+     of the section below — so sections are exactly the Section oval's 1, 2, 3 …; brackets stay inside the inner frame;
+     one section is edited at a time (its own colour, the rest greyed); only its two boundaries have knobs. */
+  var BKC = ['#1d9e75', '#2f6fdb', '#d08a1e', '#8a4fd0', '#d0457a', '#0f8fa0'];
+  function bkCol(s) { return BKC[(s - 1) % BKC.length]; }
+  function bkG() { // grid + the inner frame's left / right edge in view units
+    var g = gridYs(R.p), c = cropOf(R.p), f = Math.max(0.2, 1 - c.l - c.r), inr = innerOf(R.p);
+    return { g: g, xl: (inr[0] - c.l) / f * 1000 + 10, xr: (1 - inr[1] - c.l) / f * 1000 - 10 };
   }
-  function bkPath(b, open, t) { // open (start): ticks point left, into the text that follows (right to left); end: ticks point right
-    var d = open ? -t : t;
-    return 'M' + r1(b.x + d) + ' ' + r1(b.t) + 'H' + r1(b.x) + 'V' + r1(b.b) + 'H' + r1(b.x + d);
+  function bRow(g, y) { var bi = 0, bd = 1e9; g.ys.forEach(function (v, i) { var d = Math.abs(v - y); if (d < bd) { bd = d; bi = i; } }); return bi; }
+  function bkDiv(m, G) { // a line as { r: text line of its step, x: step inside the frame }
+    var g = G.g;
+    if (Math.abs(m.y1 - m.y2) < g.pitch * 0.4) return { r: clamp(bRow(g, m.y1), 0, 14), x: G.xr }; // straight = starts a text line
+    return { r: clamp(bRow(g, Math.min(m.y1, m.y2)), 0, 14), x: clamp(m.x, G.xl, G.xr) };
+  }
+  function bkEnds(d, G) { // where the closing (end) and opening (start) brackets go
+    if (d.x >= G.xr - 2) return { e: d.r > 0 ? { x: G.xl, r: d.r - 1 } : null, s: { x: G.xr, r: d.r }, k: { x: G.xr, r: d.r } };
+    if (d.x <= G.xl + 2) return { e: { x: G.xl, r: d.r }, s: d.r < 14 ? { x: G.xr, r: d.r + 1 } : null, k: { x: G.xl, r: d.r } };
+    return { e: { x: d.x, r: d.r, o: 1 }, s: { x: d.x, r: d.r, o: 1 }, k: { x: d.x, r: d.r } };
+  }
+  function bkPath(b, open, G, u) { // open (start): ticks point left, into the text that follows (right to left); end: ticks point right
+    var t = G.g.ys[b.r] + 4 * u, bt = G.g.ys[b.r + 1] - 4 * u, x = b.x + (b.o ? (open ? -5 : 5) * u : 0), d = (open ? -8 : 8) * u;
+    return 'M' + r1(x + d) + ' ' + r1(t) + 'H' + r1(x) + 'V' + r1(bt) + 'H' + r1(x + d);
   }
   function secPoly(divs, k) { // section k (0 = above the first line) as a polygon
     var a = divs[k - 1], b = divs[k], H = r1(R.Hu);
     var top = a ? divPts(a.m) : '1000,0 0,0', bot = b ? divPts(b.m).split(' ').reverse().join(' ') : '0,' + H + ' 1000,' + H;
     return top + ' ' + bot;
   }
-  function hitBk(pt) { // which bracket a touch is on: its knob (below it) or its bar
-    var u = pxU(), best = null, bd = 1e9;
-    dividers().forEach(function (x) {
-      var b = bkOf(x.m), ky = b.b + 14 * u, dk = Math.hypot(pt.x - b.x, pt.y - ky), dbar = pt.y >= b.t - 10 * u && pt.y <= b.b + 10 * u ? Math.abs(pt.x - b.x) : 1e9;
-      var d = Math.min(dk <= 26 * u ? dk : 1e9, dbar <= 20 * u ? dbar : 1e9);
-      if (d < bd) { bd = d; best = { i: x.i, b: b }; }
+  function secAt(pt, divs) { var n = 0; divs.forEach(function (x) { var m = x.m; if (pt.y > (pt.x > m.x ? m.y1 : m.y2)) n++; }); return n + 1; }
+  function bSel(n) { R.bsec = clamp(R.bsec || 1, 1, n + 1); return R.bsec; }
+  function hitBk(pt) { // a knob on the selected section's top or bottom line
+    var u = pxU(), G = bkG(), divs = dividers(), sel = bSel(divs.length), best = null, bd = 1e9;
+    divs.forEach(function (x, j) {
+      if (j !== sel - 2 && j !== sel - 1) return;
+      var k = bkEnds(bkDiv(x.m, G), G).k, kx = k.x, ky = G.g.ys[k.r + 1] + 14 * u, d = Math.hypot(pt.x - kx, pt.y - ky);
+      if (d <= 30 * u && d < bd) { bd = d; best = { i: x.i, kx: kx, ky: (G.g.ys[k.r] + G.g.ys[k.r + 1]) / 2 }; }
     });
     return best;
+  }
+  function bkSvg(divs, u) {
+    var G = bkG(), sel = bSel(divs.length), s = '', n = divs.length + 1;
+    for (var k = 0; k < n; k++) if (k !== sel - 1) s += '<polygon class="bkout" points="' + secPoly(divs, k) + '"/>';
+    var lab = function (b, sc) { if (!b) return ''; var on = sc === sel, edge = b.x >= G.xr - 2, cx = edge ? b.x + 12 * u : b.x - 5 * u - 9 * u, cy = G.g.ys[b.r] + (edge ? 4 : 2) * u; // at a line start the number sits on the frame, clear of the text
+      return '<circle class="bkl' + (on ? ' on' : '') + '" cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="' + r1(9 * u) + '" style="--c:' + bkCol(sc) + '"/><text class="bkt' + (on ? ' on' : '') + '" x="' + r1(cx) + '" y="' + r1(cy + 4 * u) + '" font-size="' + r1(12 * u) + '" style="--c:' + bkCol(sc) + '">' + sc + '</text>'; };
+    s += lab({ x: G.xr, r: 0 }, 1);
+    divs.forEach(function (x, j) {
+      var E = bkEnds(bkDiv(x.m, G), G), up = j + 1, dn = j + 2;
+      if (E.e) s += '<path class="bk' + (up === sel ? ' on' : '') + '" style="--c:' + bkCol(up) + '" d="' + bkPath(E.e, false, G, u) + '"/>';
+      if (E.s) s += '<path class="bk' + (dn === sel ? ' on' : '') + '" style="--c:' + bkCol(dn) + '" d="' + bkPath(E.s, true, G, u) + '"/>' + lab(E.s, dn);
+      if (j === sel - 2 || j === sel - 1) s += '<circle class="bkn' + (R.sel === x.i ? ' sel' : '') + '" style="--c:' + bkCol(sel) + '" cx="' + r1(E.k.x) + '" cy="' + r1(G.g.ys[E.k.r + 1] + 14 * u) + '" r="' + r1(8 * u) + '"/>';
+    });
+    return s;
   }
   function draw() {
     var ov = $('#ov'); if (!ov) return;
@@ -525,11 +555,7 @@
       if (below) s += '<polygon points="' + divPts(below.m) + ' 0,' + r1(H) + ' 1000,' + r1(H) + '" fill="' + cov + '"/>';
     }
     var br = brOn(), u0 = pxU();
-    if (br && R.edit && !lockL) { // v155: outside the brackets greyed while editing; brackets with a knob to drag
-      for (var k = 0; k <= divs.length; k += 2) s += '<polygon class="bkout" points="' + secPoly(divs, k) + '"/>';
-      divs.forEach(function (x, j) { var b = bkOf(x.m), on = R.sel === x.i;
-        s += '<path class="bk' + (on ? ' sel' : '') + '" d="' + bkPath(b, j % 2 === 0, 9 * u0) + '"/><circle class="bkn' + (on ? ' sel' : '') + '" cx="' + r1(b.x) + '" cy="' + r1(b.b + 14 * u0) + '" r="' + r1(8 * u0) + '"/>'; });
-    }
+    if (br && R.edit && !lockL) s += bkSvg(divs, u0); // v156: one section at a time, "] [" at each line
     else if (R.edit && !lockL) divs.forEach(function (x) {
       s += '<polyline class="div' + (R.sel === x.i ? ' sel' : '') + '" points="' + divPts(x.m) + '" style="pointer-events:none"/><polyline class="hit" data-i="' + x.i + '" points="' + divPts(x.m) + '"/>';
     });
@@ -615,8 +641,8 @@
       }
       if (R.etool === 'line' && brOn()) { // v155: Brackets style — grab a bracket (knob or bar); elsewhere just deselects
         var hb2 = hitBk(pt);
-        if (hb2) { var b0 = hb2.b; R.sel = hb2.i; R.drag = { k: 'bk', i: hb2.i, ox: pt.x - b0.x, oy: pt.y - (b0.t + b0.b) / 2, orig: JSON.parse(JSON.stringify(R.items[hb2.i])) }; draw(); renderPanel(); return; }
-        if (R.sel >= 0) { R.sel = -1; draw(); renderPanel(); }
+        if (hb2) { R.sel = hb2.i; R.drag = { k: 'bk', i: hb2.i, ox: pt.x - hb2.kx, oy: pt.y - hb2.ky, orig: JSON.parse(JSON.stringify(R.items[hb2.i])) }; draw(); return; }
+        var ns = secAt(pt, dividers()); if (ns !== R.bsec || R.sel >= 0) { R.bsec = ns; R.sel = -1; draw(); renderPanel(); } // touching text picks its section
         return;
       }
       // A touch anywhere near a handle of the selected shape grabs that handle (nearest wins), before the line or box itself.
@@ -649,8 +675,8 @@
         drawCrop(); return;
       }
       if (d.k === 'bk') { // a bracket slides along its text line and jumps line to line
-        m = R.items[d.i]; var g = gridYs(R.p), cy = pt.y - d.oy;
-        m.x = clamp(pt.x - d.ox, 15, 985);
+        m = R.items[d.i]; var G9 = bkG(), g = G9.g, cy = pt.y - d.oy;
+        m.x = clamp(pt.x - d.ox, G9.xl, G9.xr);
         if (magOn()) { var ri = 0; for (var q = 0; q < 15; q++) if (cy >= g.ys[q]) ri = q; m.y2 = g.ys[ri]; m.y1 = g.ys[ri + 1]; }
         else { m.y2 = clamp(cy - g.pitch / 2, 0, R.Hu); m.y1 = clamp(cy + g.pitch / 2, 0, R.Hu); }
         draw(); return;
@@ -939,6 +965,16 @@
   function rsModes() { var t = S.rtag(R.rtag), m = ['all', 'juz']; if (t.target && !t.done) m.push('plan'); if (t.daily > 0 && !t.done) m.push('daily'); return m; }
   function rsMode() { var m = S.d.settings.rsm || 'all'; return rsModes().indexOf(m) >= 0 ? m : 'all'; }
   function rsName(m) { return m === 'plan' ? 'Target date plan' : m === 'daily' ? 'Daily pages · ' + S.rtag(R.rtag).daily + ' a day' : m === 'juz' ? 'Whole juz' : 'Whole surah'; }
+  /* v156: the scroll icon opens a row of ovals (in place of the page strip, so the drawer keeps its height) — one per mode;
+     a mode the reading has no setting for is greyed and says where to set it. */
+  function rsRow() {
+    var ok = rsModes(), cur = rsMode(), t = S.rtag(R.rtag);
+    var lb = { all: 'Surah', juz: 'Juz', plan: 'Target date', daily: 'Daily' + (t.daily > 0 ? ' ' + t.daily : '') };
+    return '<div class="rsrow" role="radiogroup" aria-label="Page strip">' + ['all', 'juz', 'plan', 'daily'].map(function (m) {
+      var on = ok.indexOf(m) >= 0;
+      return '<button class="rso' + (m === cur ? ' on' : '') + (on ? '' : ' off') + '" data-ract="rsPick" data-m="' + m + '" role="radio" aria-checked="' + (m === cur) + '">' + lb[m] + '</button>';
+    }).join('') + '</div>';
+  }
   function recPlan() { if (!R.rec) return null; var m = rsMode(); return m === 'plan' ? S.plan(R.rtag) : m === 'daily' ? S.plan(R.rtag, true) : null; }
   // The plan line and its stats: the strip's own plan, else (whole surah/juz) the target date's plan if there is one.
   function infoPlan() { return recPlan() || (R.rec ? S.plan(R.rtag) || S.plan(R.rtag, true) : null); }
@@ -1083,7 +1119,7 @@
   /* v139 Recitation title: "17. Surah Al-Isra · Juz 15" (the dot is a centred dot), with the strip-mode scroll icon. */
   function recTitle(p) {
     var s = QURAN.S[R.n - 1], nm = s ? R.n + '. Surah ' + App.esc(s[0]) : App.esc(App.pageTitle(p));
-    return '<span class="rectl"><button class="rsmb" data-ract="rsMode" aria-label="Page strip: ' + rsName(rsMode()) + '">' + IC.scroll + '</button>' +
+    return '<span class="rectl"><button class="rsmb' + (R.rsOpen ? ' on' : '') + '" data-ract="rsMode" aria-expanded="' + !!R.rsOpen + '" aria-label="Page strip: ' + rsName(rsMode()) + '">' + IC.scroll + '</button>' +
       '<span class="rectn">' + nm + '<i class="mdot"></i>Juz ' + juzOf(p) + '</span></span>';
   }
   /* Section oval (1 2 3 … All, greyed when there are no lines). */
@@ -1123,7 +1159,7 @@
     if (tool) R.pstat = false; // v142: opening a tool row closes the stats sheet
     if (R.rec && R.pstat) return planStats() + toolsRow();
     x += '<div class="rswap">';
-    if (!tool || desk()) x += '<div class="rrow nav">' + navBtns('in') + '<div class="rtitle tcol"><div class="tname">' + (R.rec ? recTitle(p) : surahTitle(p)) + '</div>' + pstrip() + '</div></div>';
+    if (!tool || desk()) x += '<div class="rrow nav">' + navBtns('in') + '<div class="rtitle tcol"><div class="tname">' + (R.rec ? recTitle(p) : surahTitle(p)) + '</div>' + (R.rec && R.rsOpen ? rsRow() : pstrip()) + '</div></div>';
     if (tool) { x += '<div class="rslot">';
       if (R.sub === 'timer') x += timerPanel();
       if (R.sub === 'tally') x += tallyPanel();
@@ -1339,6 +1375,9 @@
       '<button class="icb pri" data-ract="doneEdit" aria-label="Save">' + IC.check + '</button></div>';
     // The style row is always shown so the drawer keeps one height; with no box selected it sets the style for the next box.
     if (R.etool !== 'line') x += boxStyle(m && m.k === 'box' ? m : R.style, false);
+    else if (brOn()) { var nb = nDiv(R.items) + 1, sb = bSel(nb - 1), c = ''; // v156: pick the section to edit
+      for (var q = 1; q <= nb; q++) c += '<button class="bsc' + (q === sb ? ' on' : '') + '" style="--c:' + bkCol(q) + '" data-ract="bsec" data-s="' + q + '">' + q + '</button>';
+      x += '<div class="rrow bsecs">' + c + '</div>'; }
     // v112: no instruction line under Box/Line editing; Straighten sits in the top row while a line is selected.
     return x;
   }
@@ -1595,6 +1634,7 @@
       saveMasks(function (ms) { ms.forEach(function (m) { if (m.id === am.id) { m.items = []; m.sec = m.sec2 = 0; m.grp = []; } }); });
       loadItems(); R.edit = false; R.sel = -1; R.sub = null; draw(); renderPanel(); layout();
     },
+    bsec: function (b) { R.bsec = +b.dataset.s; R.sel = -1; draw(); renderPanel(); },
     lstyle: function (b) { S.d.ui.lstyle = b.dataset.v === 'br' ? 'br' : 'line'; S.saveUi(); if (b.dataset.v === 'br' && R.p < 3) App.toast && App.toast('Brackets work from page 3; lines are used here'); draw(); renderPanel(); },
     tsrc: function (b) { S.d.ui.tsrc = b.dataset.v; S.saveUi(); renderPanel(); },
     rper: function (b) { R.rper = b.dataset.v; renderPanel(); },
@@ -1608,19 +1648,26 @@
     },
     addLine: function () {
       if (!startEdit(-1)) return; R.etool = 'line';
-      if (brOn()) { // v155: + adds a start/end pair: start at the beginning of a text line, end two lines down
-        var g = gridYs(R.p), ds0 = dividers(), lb = ds0.length ? bkOf(ds0[ds0.length - 1].m).b : g.ys[0], r0 = 0;
-        for (var q = 0; q < 15; q++) if (g.ys[q] <= lb + 1) r0 = q; if (r0 > 12) r0 = 2;
-        var r2 = Math.min(14, r0 + 2);
-        R.items.push({ k: 'div', x: 960, y1: g.ys[r0 + 1], y2: g.ys[r0] }, { k: 'div', x: 60, y1: g.ys[r2 + 1], y2: g.ys[r2] });
-        R.sel = R.items.length - 2; commitItems(); draw(); renderPanel(); return;
+      if (brOn()) { // v156: + splits the selected section in two (at a middle text line, or mid-line if it is one line)
+        var G = bkG(), g = G.g, ds0 = dividers(), sl = bSel(ds0.length), A = ds0[sl - 2], B = ds0[sl - 1];
+        var ra = A ? bkEnds(bkDiv(A.m, G), G).s : { r: 0 }, rb = B ? bkEnds(bkDiv(B.m, G), G).e : { r: 14 };
+        ra = ra ? ra.r : 15; rb = rb ? rb.r : -1;
+        if (rb > ra) { var rm = Math.ceil((ra + rb) / 2); R.items.push({ k: 'div', x: 500, y1: g.ys[rm], y2: g.ys[rm] }); }
+        else if (rb === ra) R.items.push({ k: 'div', x: (G.xl + G.xr) / 2, y1: g.ys[ra + 1], y2: g.ys[ra] });
+        else { App.toast('No room to split this section'); return; }
+        R.bsec = sl + 1; R.sel = -1; commitItems(); draw(); renderPanel(); return;
       }
       var ds = dividers(), last = ds.length ? ds[ds.length - 1].m : null, y = last ? Math.max(last.y1, last.y2) + 140 : R.Hu * 0.35;
       if (y > R.Hu - 40) y = R.Hu / 2;
       y = snapY(y, true);
       R.items.push({ k: 'div', x: 500, y1: y, y2: y }); R.sel = R.items.length - 1; commitItems(); draw(); renderPanel();
     },
-    del: function () { if (R.sel < 0) return; R.items.splice(R.sel, 1); R.sel = -1; commitItems(); draw(); renderPanel(); },
+    del: function () {
+      if (R.edit && R.etool === 'line' && brOn()) { // v156: bin joins the selected section with the next one (the last one with the one before)
+        var ds = dividers(), sl = bSel(ds.length), x = ds[sl - 1] || ds[sl - 2]; if (!x) return;
+        R.items.splice(x.i, 1); if (!ds[sl - 1]) R.bsec = sl - 1; R.sel = -1; commitItems(); draw(); renderPanel(); return;
+      }
+      if (R.sel < 0) return; R.items.splice(R.sel, 1); R.sel = -1; commitItems(); draw(); renderPanel(); },
     straight: function () { var m = R.items[R.sel]; if (!m) return; m.y2 = m.y1; m.x = 500; commitItems(); draw(); },
     sec: function (el) {
       var i = +el.dataset.s, t = +el.dataset.t || i, am = activeMask(); if (!am) return;
@@ -1705,9 +1752,11 @@
     // v128 (SL12): jump to the first page of the next plan section (it re-plans once that set is bookmarked).
     nextSec: function () { var pl = recPlan(), i = S.planSec(pl, R.p), nx = pl && pl.secs[i + 1]; if (nx) go(nx.a, 1); },
     // v139: scroll icon — cycle the strip modes this reading has; a short note names the new one.
-    rsMode: function () {
-      var ms = rsModes(), i = ms.indexOf(rsMode()), m = ms[(i + 1) % ms.length];
-      S.d.settings.rsm = m; S.saveSettings(); R.pstat = false; renderPanel(); App.toast(rsName(m), null, null, 1400);
+    rsMode: function () { R.rsOpen = !R.rsOpen; renderPanel(); }, // v156: opens / closes the row of mode ovals
+    rsPick: function (b) {
+      var m = b.dataset.m;
+      if (rsModes().indexOf(m) < 0) { App.toast(m === 'plan' ? 'Set a target date for this reading first (long-press its tag)' : 'Set daily pages for this reading first (long-press its tag)', null, null, 2600); return; }
+      S.d.settings.rsm = m; S.saveSettings(); R.pstat = false; R.rsOpen = false; renderPanel(); App.toast(rsName(m), null, null, 1400);
     },
     nextUnit: function (el) { go(+el.dataset.p, 1, +el.dataset.n); },
     bmGo: function () { var b = S.bm(R.rtag); if (b.p && b.p !== R.p) go(b.p, b.p > R.p ? 1 : -1, b.n); },

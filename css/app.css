@@ -761,12 +761,26 @@ body.web #app { max-width: 1100px; padding-left: 24px; padding-right: 24px; }
 .seg.tsrc { margin: 6px 0 10px; display: inline-flex; } .spage .seg.tsrc { margin: 0 0 8px; }
 .sswitch .sjz { flex: none; align-self: center; font-size: 13px; font-weight: 700; color: var(--muted); padding-right: 4px; }
 /* v155 Brackets style for section lines */
-#ov .bkout { fill: #fff; fill-opacity: .55; pointer-events: none; }
-#ov .bk { fill: none; stroke: #0f6e56; stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
-#ov .bk.sel { stroke: #1d6fe0; }
-#ov .bkn { fill: #1d9e75; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
-#ov .bkn.sel { fill: #1d6fe0; }
+#ov .bkout { fill: #fff; fill-opacity: .6; pointer-events: none; }
+#ov .bk { fill: none; stroke: var(--c); stroke-width: 2px; stroke-opacity: .4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+#ov .bk.on { stroke-width: 3.5px; stroke-opacity: 1; }
+#ov .bkn { fill: var(--c); stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
+#ov .bkn.sel { stroke: #1c2a23; stroke-width: 3px; }
+#ov .bkl { fill: #fff; stroke: var(--c); stroke-width: 1.5px; stroke-opacity: .5; vector-effect: non-scaling-stroke; pointer-events: none; }
+#ov .bkl.on { fill: var(--c); stroke-opacity: 1; }
+#ov .bkt { fill: var(--c); fill-opacity: .6; font-weight: 700; text-anchor: middle; font-family: system-ui, sans-serif; pointer-events: none; }
+#ov .bkt.on { fill: #fff; fill-opacity: 1; }
+.bsecs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding-top: 8px; }
+.bsc { width: 36px; height: 32px; border-radius: 99px; border: 2px solid var(--c); background: transparent; color: var(--c); font-weight: 700; font-size: 14px; }
+.bsc.on { background: var(--c); color: #fff; }
 .lsty { display: inline-flex; border-radius: 99px; border: 1px solid var(--line); overflow: hidden; }
 .lsty button { border: 0; background: transparent; color: var(--muted); padding: 6px 10px; display: flex; align-items: center; }
 .lsty button svg { width: 18px; height: 18px; }
 .lsty button.on { background: var(--muted); color: var(--card); }
+/* v156 Recitation page-strip mode ovals */
+.rsmb.on { background: var(--acc); color: var(--card); border-color: var(--acc); }
+.rsrow { display: flex; gap: 6px; justify-content: center; padding: 6px 2px; overflow-x: auto; scrollbar-width: none; }
+.rsrow::-webkit-scrollbar { display: none; }
+.rso { flex: none; padding: 7px 12px; border-radius: 99px; border: 1.5px solid var(--line); background: transparent; color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.rso.on { background: var(--acc); border-color: var(--acc); color: var(--card); }
+.rso.off { opacity: .4; }
