@@ -4,7 +4,7 @@
      the new sw.js installs the new files → takes over → the page reloads once. Bump SHELL with every release.
    - Mushaf pages cache-first (full resolution, offline), kept across versions.
    - Google Fonts (CSS + font files) cache-first, kept across versions, so the Arabic font works offline too. */
-var SHELL = 'hifz-shell-v159', PAGES = 'hifz-pages-2x', PAGES1 = 'hifz-pages-1x', FONTS = 'hifz-fonts'; // v143: pages1x/ = original-quality pages
+var SHELL = 'hifz-shell-v160', PAGES = 'hifz-pages-2x', PAGES1 = 'hifz-pages-1x', FONTS = 'hifz-fonts'; // v143: pages1x/ = original-quality pages
 var FILES = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/quran.js', 'js/autocrop.js', 'js/store.js', 'js/timer.js', 'js/tally.js', 'js/reader.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) {
@@ -13,7 +13,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== SHELL && k !== PAGES && k !== PAGES1 && k !== FONTS; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf('hifz-') === 0 && k !== SHELL && k !== PAGES && k !== PAGES1 && k !== FONTS; }) /* v160: never touch other apps' caches on this site (Habits) */ .map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 function cacheFirst(name, req, key) {

@@ -1091,8 +1091,8 @@
     updateApp: function (el) {
       el.disabled = true; el.textContent = 'Updating…';
       var sw = navigator.serviceWorker, files = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/quran.js', 'js/autocrop.js', 'js/store.js', 'js/timer.js', 'js/tally.js', 'js/reader.js', 'js/app.js', 'sw.js'];
-      var p1 = sw ? sw.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : Promise.resolve();
-      var p2 = window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('hifz-pages') !== 0 && k !== 'hifz-fonts'; /* v143: keep every page cache (2×, 1×) — since v141 Update was wiping the 2× offline pages */ }).map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+      var p1 = sw ? sw.getRegistration().then(function (r) { return r && r.unregister(); })   /* v160: only Hifz's own sw, never Habits' */ : Promise.resolve();
+      var p2 = window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('hifz-') === 0 && k.indexOf('hifz-pages') !== 0 && k !== 'hifz-fonts'; /* v143: keep every page cache (2×, 1×) — since v141 Update was wiping the 2× offline pages */ }).map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
       // Refetch the app files past the browser's HTTP cache so the reload gets fresh copies.
       var p3 = Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); }));
       // v110: come back to Settings at the same scroll spot, so the result of the update is visible.
