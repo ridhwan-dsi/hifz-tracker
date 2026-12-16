@@ -765,7 +765,7 @@ body.web #app { max-width: 1100px; padding-left: 24px; padding-right: 24px; }
 #ov .bk { fill: none; stroke: var(--c); stroke-width: 2px; stroke-opacity: .4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
 #ov .bk.on { stroke-width: 3.5px; stroke-opacity: 1; }
 #ov .bkn { fill: var(--c); stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
-#ov .bkn.sel { stroke: #1c2a23; stroke-width: 3px; }
+#ov .bkn.sel { stroke-width: 3.5px; }
 #ov .bkl { fill: #fff; stroke: var(--c); stroke-width: 1.5px; stroke-opacity: .5; vector-effect: non-scaling-stroke; pointer-events: none; }
 #ov .bkl.on { fill: var(--c); stroke-opacity: 1; }
 #ov .bkt { fill: var(--c); fill-opacity: .6; font-weight: 700; text-anchor: middle; font-family: system-ui, sans-serif; pointer-events: none; }

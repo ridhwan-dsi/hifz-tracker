@@ -530,12 +530,16 @@
     for (var k = 0; k < n; k++) if (k !== sel - 1) s += '<polygon class="bkout" points="' + secPoly(divs, k) + '"/>';
     var lab = function (b, sc) { if (!b) return ''; var on = sc === sel, edge = b.x >= G.xr - 2, cx = edge ? b.x + 12 * u : b.x - 5 * u - 9 * u, cy = G.g.ys[b.r] + (edge ? 4 : 2) * u; // at a line start the number sits on the frame, clear of the text
       return '<circle class="bkl' + (on ? ' on' : '') + '" cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="' + r1(9 * u) + '" style="--c:' + bkCol(sc) + '"/><text class="bkt' + (on ? ' on' : '') + '" x="' + r1(cx) + '" y="' + r1(cy + 4 * u) + '" font-size="' + r1(12 * u) + '" style="--c:' + bkCol(sc) + '">' + sc + '</text>'; };
-    s += lab({ x: G.xr, r: 0 }, 1) + '<path class="bk fix' + (sel === 1 ? ' on' : '') + '" style="--c:' + bkCol(1) + '" d="' + bkPath({ x: G.xr, r: 0 }, true, G, u) + '"/>'; // v157: fixed opening bracket of section 1
-    s += '<path class="bk fix' + (sel === n ? ' on' : '') + '" style="--c:' + bkCol(n) + '" d="' + bkPath({ x: G.xl, r: 14 }, false, G, u) + '"/>'; // and fixed closing bracket of the last one
+    // v157: only the selected section's own pair of brackets is drawn (two colours side by side at a boundary confused him);
+    // other sections show just their faded number. Section 1 opens, and the last section closes, with a fixed bracket.
+    s += lab({ x: G.xr, r: 0 }, 1);
+    if (sel === 1) s += '<path class="bk on" style="--c:' + bkCol(1) + '" d="' + bkPath({ x: G.xr, r: 0 }, true, G, u) + '"/>';
+    if (sel === n) s += '<path class="bk on" style="--c:' + bkCol(n) + '" d="' + bkPath({ x: G.xl, r: 14 }, false, G, u) + '"/>';
     divs.forEach(function (x, j) {
       var E = bkEnds(bkDiv(x.m, G), G), up = j + 1, dn = j + 2;
-      if (E.e) s += '<path class="bk' + (up === sel ? ' on' : '') + '" style="--c:' + bkCol(up) + '" d="' + bkPath(E.e, false, G, u) + '"/>';
-      if (E.s) s += '<path class="bk' + (dn === sel ? ' on' : '') + '" style="--c:' + bkCol(dn) + '" d="' + bkPath(E.s, true, G, u) + '"/>' + lab(E.s, dn);
+      if (E.e && up === sel) s += '<path class="bk on" style="--c:' + bkCol(up) + '" d="' + bkPath(E.e, false, G, u) + '"/>';
+      if (E.s && dn === sel) s += '<path class="bk on" style="--c:' + bkCol(dn) + '" d="' + bkPath(E.s, true, G, u) + '"/>';
+      s += lab(E.s, dn);
       if (j === sel - 2 || j === sel - 1) s += '<circle class="bkn' + (R.sel === x.i ? ' sel' : '') + '" style="--c:' + bkCol(sel) + '" cx="' + r1(E.k.x) + '" cy="' + r1(G.g.ys[E.k.r + 1] + 14 * u) + '" r="' + r1(8 * u) + '"/>';
     });
     return s;
