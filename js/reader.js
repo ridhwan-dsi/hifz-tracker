@@ -1000,10 +1000,10 @@
      a mode the reading has no setting for is greyed and says where to set it. */
   function rsRow() {
     var ok = rsModes(), cur = rsMode(), t = S.rtag(R.rtag);
-    var lb = { all: 'Surah', juz: 'Juz', plan: 'Target date', daily: 'Daily' + (t.daily > 0 ? ' ' + t.daily : '') };
+    var lb = { all: 'Surah', juz: 'Juz', plan: 'Target date', daily: 'Daily' };
     return '<div class="rsrow" role="radiogroup" aria-label="Page strip">' + ['all', 'juz', 'plan', 'daily'].map(function (m) {
       var on = ok.indexOf(m) >= 0, c = on ? rsPos(m) : '';
-      return '<button class="rso' + (m === cur ? ' on' : '') + (on ? '' : ' off') + '" data-ract="rsPick" data-m="' + m + '" role="radio" aria-checked="' + (m === cur) + '">' + lb[m] + (c ? ' <span class="rsc">(' + c + ')</span>' : '') + '</button>';
+      return '<button class="rso' + (m === cur ? ' on' : '') + (on ? '' : ' off') + '" data-ract="rsPick" data-m="' + m + '" role="radio" aria-checked="' + (m === cur) + '">' + lb[m] + (c ? '<span class="rsc">' + c + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
   /* v161: where this page sits in each mode's run, e.g. Target date (2/5) = 2nd page of the day's set of 5.
@@ -1159,8 +1159,10 @@
   /* v139 Recitation title: "17. Surah Al-Isra · Juz 15" (the dot is a centred dot), with the strip-mode scroll icon. */
   function recTitle(p) {
     var s = QURAN.S[R.n - 1], nm = s ? R.n + '. Surah ' + App.esc(s[0]) : App.esc(App.pageTitle(p));
-    return '<span class="rectl"><button class="rsmb' + (R.rsOpen ? ' on' : '') + '" data-ract="rsMode" aria-expanded="' + !!R.rsOpen + '" aria-label="Page strip: ' + rsName(rsMode()) + '">' + IC.scroll + '</button>' +
-      '<span class="rectn">' + nm + '<i class="mdot"></i>Juz ' + juzOf(p) + '</span></span>';
+    // v162: scroll icon sits right of the title and carries the current mode's count, e.g. (1/5).
+    var c = rsPos(rsMode());
+    return '<span class="rectl"><span class="rectn">' + nm + '<i class="mdot"></i>Juz ' + juzOf(p) + '</span>' +
+      '<button class="rsmb' + (R.rsOpen ? ' on' : '') + (c ? ' cnt' : '') + '" data-ract="rsMode" aria-expanded="' + !!R.rsOpen + '" aria-label="Page strip: ' + rsName(rsMode()) + '">' + IC.scroll + (c ? '<span class="rsmc">(' + c + ')</span>' : '') + '</button></span>';
   }
   /* Section oval (1 2 3 … All, greyed when there are no lines). */
   function maskRows() {
