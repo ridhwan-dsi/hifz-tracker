@@ -1002,9 +1002,18 @@
     var ok = rsModes(), cur = rsMode(), t = S.rtag(R.rtag);
     var lb = { all: 'Surah', juz: 'Juz', plan: 'Target date', daily: 'Daily' + (t.daily > 0 ? ' ' + t.daily : '') };
     return '<div class="rsrow" role="radiogroup" aria-label="Page strip">' + ['all', 'juz', 'plan', 'daily'].map(function (m) {
-      var on = ok.indexOf(m) >= 0;
-      return '<button class="rso' + (m === cur ? ' on' : '') + (on ? '' : ' off') + '" data-ract="rsPick" data-m="' + m + '" role="radio" aria-checked="' + (m === cur) + '">' + lb[m] + '</button>';
+      var on = ok.indexOf(m) >= 0, c = on ? rsPos(m) : '';
+      return '<button class="rso' + (m === cur ? ' on' : '') + (on ? '' : ' off') + '" data-ract="rsPick" data-m="' + m + '" role="radio" aria-checked="' + (m === cur) + '">' + lb[m] + (c ? ' <span class="rsc">(' + c + ')</span>' : '') + '</button>';
     }).join('') + '</div>';
+  }
+  /* v161: where this page sits in each mode's run, e.g. Target date (2/5) = 2nd page of the day's set of 5.
+     Plan modes count within the day's section the page is in (today's set when he is on it); Surah / Juz within the whole surah / juz. */
+  function rsPos(m) {
+    var a, b;
+    if (m === 'plan' || m === 'daily') { var pl = S.plan(R.rtag, m === 'daily'), i = S.planSec(pl, R.p); if (i < 0) return ''; a = pl.secs[i].a; b = pl.secs[i].b; }
+    else if (m === 'juz') { var j = juzOf(R.p); a = QURAN.J[j - 1]; b = j < 30 ? QURAN.J[j] - 1 : 604; }
+    else { var s = QURAN.S[R.n - 1]; if (!s) return ''; a = s[3]; b = s[4]; }
+    return R.p >= a && R.p <= b ? (R.p - a + 1) + '/' + (b - a + 1) : '';
   }
   function recPlan() { if (!R.rec) return null; var m = rsMode(); return m === 'plan' ? S.plan(R.rtag) : m === 'daily' ? S.plan(R.rtag, true) : null; }
   // The plan line and its stats: the strip's own plan, else (whole surah/juz) the target date's plan if there is one.
